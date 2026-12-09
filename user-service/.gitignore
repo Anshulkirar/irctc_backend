@@ -1,10 +1,31 @@
-
-/src/generated/prisma
-@"
+# Dependencies
 node_modules/
 **/node_modules/
+
+# Environment variables & secrets
 .env
+.env.*
 **/.env
+**/.env.*
+!.env.example
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build & cache outputs
+dist/
+build/
+coverage/
+.next/
+.cache/
+
+# OS & Editor files
 .DS_Store
-"@ | Out-File -FilePath .gitignore -Encoding ascii
+Thumbs.db
+.vscode/
+.idea/

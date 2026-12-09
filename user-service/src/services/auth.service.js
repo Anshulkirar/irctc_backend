@@ -1,7 +1,7 @@
-const { ConflictError } = require("../utils/error");
+const { ConflictError, BadRequestError } = require("../utils/error");
 const bcrypt = require('bcrypt');
-const { generateAndStoreOtp } = require("../utils/otp");
-const { sendOtpEmail } = require("../utils/email");
+const { generateAndStoreOtp, verifyOtp } = require("../utils/otp");
+const { sendOtpEmail, verifyOtpEmail } = require("../utils/email");
 const prisma = require("../config/prisma");
 
 const sendOTP = async(firstName, lastName, email, password) => {
@@ -20,4 +20,22 @@ const sendOTP = async(firstName, lastName, email, password) => {
     return { otpSessionId };
 }   
 
-module.exports = { sendOTP };
+const verifyOTP = async(otp, otpSessionId) => {
+    const meta = await verifyOtp(otp, otpSessionId);
+    if(meta === null) {
+        throw new BadRequestError("Invalid or expired OTP", "OTP_INVALID");
+    }
+    const user = await prisma.user.create({
+        data: {
+            firstName: meta.firstName,
+            lastName: meta.lastName,
+            email: meta.email,
+            password: meta.hashedPassword,
+            emailVerified: true
+        }
+    })
+
+    await verifyOtpEmail(meta);
+    return user;
+}
+module.exports = { sendOTP, verifyOTP};
