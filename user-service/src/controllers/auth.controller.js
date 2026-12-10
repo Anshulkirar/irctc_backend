@@ -1,7 +1,9 @@
-const { BadRequestError } = require("../utils/error");
+const { BadRequestError, UnauthorizedError } = require("../utils/error");
 const asyncHandler = require("../utils/asyncHandler");
 const authService = require("../services/auth.service");
 const { config } = require("../config");
+const getDeviceFingerprint = require("../utils/deviceFingerprint");
+const { secureHeapUsed } = require("crypto");
 
 exports.sendOTP = asyncHandler(async (req, res) => {
     const { firstName, lastName, email, password, confirmPassword } = req.body;
@@ -38,5 +40,54 @@ exports.verifyOTP = asyncHandler(async(req, res) => {
         success: true,
         message: "User Account created sucessfully",
         data: user
+    })
+});
+
+exports.login = asyncHandler(async (req, res) => {
+    const {email, password} = req.body;
+    if(!email || !password) {
+        throw new BadRequestError("Email and Password are required");
+    }
+    const deviceId = getDeviceFingerprint(req);
+    const {accessToken, refreshToken, loggedInUser} = await authService.login(email, password, deviceId);
+    res.cookie("accessToken", accessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        maxAge: config.ACCESS_TOKEN_EXP_SEC * 1000
+    })
+    res.cookie("refreshToken", refreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        maxAge: config.REFRESH_TOKEN_EXP_SEC * 1000
+    }).status(200).json({
+        success: true,
+        message: "Logged in Successfully",
+        loggedInUser
+    });
+});
+
+exports.rotateRefreshToken = asyncHandler(async(req, res) =>{
+    const refreshToken = req.cookies.refreshToken;
+    if(!refreshToken) {
+        throw new UnauthorizedError("Refresh token is missing", "LOGIN AGAIN");
+    }
+    const deviceId = getDeviceFingerprint(req);
+    const {newAccessToken, newRefreshToken} = await authService.rotateRefreshToken(refreshToken, deviceId);
+    res.cookie("accessToken", newAccessToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        maxAge: config.ACCESS_TOKEN_EXP_SEC * 1000
+    })
+    res.cookie("refreshToken", newRefreshToken, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "strict",
+        maxAge: config.REFRESH_TOKEN_EXP_SEC * 1000
+    }).status(200).json({
+        success: true,
+        message: "Tokens refreshed successfully"
     })
 })

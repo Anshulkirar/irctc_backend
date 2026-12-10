@@ -9,9 +9,20 @@ const config = {
   OTP_TTL: process.env.OTP_TTL || 300,
 
   OTP_RATE_MAX_PER_HOUR: process.env.OTP_RATE_MAX_PER_HOUR || 5,
-
   OTP_MAX_VERIFY_ATTEMPTS: process.env.OTP_MAX_VERIFY_ATTEMPTS || 5,
-
   OTP_HMAC_SECRET: process.env.OTP_HMAC_SECRET,
+
+  MAIL_SEND: process.env.MAIL_SEND === 'true',
+  SENDGRID_API_KEY: process.env.SENDGRID_API_KEY,
+  MAIL_FROM: process.env.MAIL_FROM,
+
+  JWT_ACCESS_SECRET: process.env.JWT_ACCESS_SECRET || "0f8bf908f8d38527c188c93bda49d48bd421a43fa0bdf3e77de1f0db785e6f37",
+  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || "826d2c0edb5ad8f8ac7668556c034ea228931a49576aefccc80d6f469cc4a34c4da82ca43a5c43de91ffdad2f46655e2eb3ccbb8bc2848cb64fe7ea2a1ab9",
+  ACCESS_TOKEN_EXP: process.env.ACCESS_TOKEN_EXP || "15m",
+  REFRESH_TOKEN_EXP: process.env.REFRESH_TOKEN_EXP || "7d",
+  ACCESS_TOKEN_EXP_SEC: Number(process.env.ACCESS_TOKEN_EXP_SEC || 900),
+  REFRESH_TOKEN_EXP_SEC: Number(process.env.REFRESH_TOKEN_EXP_SEC || 604800),
+  REDIS_USER_TTL: Number(process.env.REDIS_USER_TTL || 86400),
+
 }
 module.exports = {config};

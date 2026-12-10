@@ -8,7 +8,7 @@ const minutes = (config.OTP_TTL || 300) / 60;
 async function sendOtpEmail(email, otp) {
     const msg = {
         to: email,
-        from: `${config.MAIL_SEND}`,
+        from: config.MAIL_FROM,
         subject: 'Your DesignKarle verification code',
         html: `
 <div style="
@@ -46,7 +46,7 @@ async function sendOtpEmail(email, otp) {
 async function verifyOtpEmail(meta) {
     const msg = {
         to: meta.email,
-        from: `${config.MAIL_SEND}`,
+        from: config.MAIL_FROM,
         subject: 'Welcome to DesignKarle - Email Verified',
         html: `
 <div style="

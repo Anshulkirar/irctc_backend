@@ -1,9 +1,9 @@
 const { TooManyRequestsError } = require("./error");
 const { config } = require("../config");
-const { redis } = require('../config/redis');
+const RedisClient = require("../config/redis");
+const redis = RedisClient.getInstance();
 const otpGenerator = require('otp-generator');
 const crypto = require('crypto');
-const { json } = require("stream/consumers");
 
 const OTP_TTL = parseInt(config.OTP_TTL || '300', 10);
 const ATTEMPT_MAX = parseInt(config.OTP_MAX_VERIFY_ATTEMPTS || '5', 10);

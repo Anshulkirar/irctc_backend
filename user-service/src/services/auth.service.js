@@ -1,8 +1,13 @@
-const { ConflictError, BadRequestError } = require("../utils/error");
+const { ConflictError, BadRequestError, UnauthorizedError, ForbiddenError } = require("../utils/error");
 const bcrypt = require('bcrypt');
 const { generateAndStoreOtp, verifyOtp } = require("../utils/otp");
 const { sendOtpEmail, verifyOtpEmail } = require("../utils/email");
+const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require("../utils/auth");
+const RedisClient = require("../config/redis");
+const { config } = require("../config");
+const jwt = require("jsonwebtoken");
 const prisma = require("../config/prisma");
+const redis = RedisClient.getInstance();
 
 const sendOTP = async(firstName, lastName, email, password) => {
     const existingUser = await prisma.user.findUnique({
@@ -38,4 +43,65 @@ const verifyOTP = async(otp, otpSessionId) => {
     await verifyOtpEmail(meta);
     return user;
 }
-module.exports = { sendOTP, verifyOTP};
+
+const login = async(email, password, deviceId) => {
+    const existingUser = await prisma.user.findUnique({
+        where: {email}
+    })
+    if(!existingUser){
+        throw new UnauthorizedError("Invalid email or password", "INVALID_CREDENTIALS");
+    }
+     if(!existingUser.password){
+        throw new BadRequestError(
+            "This account was created with Google. Please sign in with Google.",
+            "OAUTH_ONLY_ACCOUNT"
+        );
+    }
+
+    const doesPasswordMatch = await bcrypt.compare(password, existingUser.password);
+    if(!doesPasswordMatch){
+        throw new UnauthorizedError("Invalid email or password", "INVALID_CREDENTIALS");
+    }
+
+    const accessToken = generateAccessToken(existingUser.id);
+    const refreshToken = generateRefreshToken(existingUser.id);
+    const decodedRefreshToken = jwt.decode(refreshToken);
+    const jti = decodedRefreshToken && decodedRefreshToken.jti;
+    if (!jti) {
+        throw new Error("Generated refresh token is missing its token ID");
+    }
+
+    await redis.set(
+        `refresh:${existingUser.id}:${deviceId}`,
+        jti,
+        "EX",
+        config.REFRESH_TOKEN_EXP_SEC
+    );
+
+    const {password: _password, ...safeUser} = existingUser;
+
+    await redis.set(`user:${existingUser.id}`,JSON.stringify(safeUser),"EX",config.REDIS_USER_TTL);
+
+    return {accessToken, refreshToken, loggedInUser: safeUser};
+}
+
+const rotateRefreshToken = async(refreshToken, deviceId) => {
+    const payload = verifyRefreshToken(refreshToken);
+    const {id: userId, jti} = payload;
+    const storedJti = await redis.get(`refresh:${userId}:${deviceId}`);
+    if(!storedJti) {
+        throw new ForbiddenError("Session Expired", "Login Again")
+    }
+
+    if(storedJti != jti) {
+        await redis.del(`refresh:${userId}:${deviceId}`);
+        throw new ForbiddenError("Refresh Token reused", "LOGIN AGAIN")
+    }
+
+    const newAccessToken = generateAccessToken(payload.id);
+    const newRefreshToken = generateAccessToken(payload.id);
+    const {jti: newJti} = jwt.decode(newRefreshToken);
+    await redis.set(`refresh:${payload.id}:${deviceId}`, newJti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
+    return {newAccessToken, newRefreshToken};
+}
+module.exports = { sendOTP, verifyOTP, login, rotateRefreshToken};
