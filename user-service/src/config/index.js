@@ -24,5 +24,7 @@ const config = {
   REFRESH_TOKEN_EXP_SEC: Number(process.env.REFRESH_TOKEN_EXP_SEC || 604800),
   REDIS_USER_TTL: Number(process.env.REDIS_USER_TTL || 86400),
 
+  GOOGLE_CLIENT_ID: process.env.CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: process.env.CLIENT_SECRET,
 }
 module.exports = {config};

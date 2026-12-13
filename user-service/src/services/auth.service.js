@@ -7,6 +7,8 @@ const RedisClient = require("../config/redis");
 const { config } = require("../config");
 const jwt = require("jsonwebtoken");
 const prisma = require("../config/prisma");
+const { OAuth2Client } = require("google-auth-library");
+const client = new OAuth2Client(config.GOOGLE_CLIENT_ID);
 const redis = RedisClient.getInstance();
 
 const sendOTP = async(firstName, lastName, email, password) => {
@@ -104,4 +106,105 @@ const rotateRefreshToken = async(refreshToken, deviceId) => {
     await redis.set(`refresh:${payload.id}:${deviceId}`, newJti, 'EX', config.REFRESH_TOKEN_EXP_SEC);
     return {newAccessToken, newRefreshToken};
 }
-module.exports = { sendOTP, verifyOTP, login, rotateRefreshToken};
+
+const verifyGoogleIdToken = async(idToken, deviceId) => {
+    let payload;
+    try {
+        const ticket = await client.verifyIdToken({
+            idToken,
+            audience: config.GOOGLE_CLIENT_ID
+        });
+        payload = ticket.getPayload();
+    } catch {
+        throw new UnauthorizedError("Invalid Google ID token", "INVALID_GOOGLE_TOKEN");
+    }
+
+    if (
+        !payload ||
+        !payload.sub ||
+        !payload.email ||
+        payload.email_verified !== true ||
+        !["accounts.google.com", "https://accounts.google.com"].includes(payload.iss)
+    ) {
+        throw new UnauthorizedError("Invalid Google token payload", "INVALID_GOOGLE_TOKEN");
+    }
+
+    const googleUser = {
+        provider: "google",
+        providerId: payload.sub,
+        email: payload.email,
+        firstName: payload.given_name || payload.email.split("@")[0],
+        lastName: payload.family_name || "",
+        emailVerified: true,
+    };
+
+    const user = await prisma.$transaction(async (tx) => {
+        let googleAuth = await tx.authProvider.findUnique({
+            where: {
+                provider_providerId: {
+                    provider: googleUser.provider,
+                    providerId: googleUser.providerId
+                }
+            },
+            include: {user: true}
+        })
+
+        if(googleAuth) {
+            return await tx.user.update({
+                where: {id: googleAuth.user.id},
+                data: {emailVerified: true}
+            });
+        }
+
+        let existingUser = await tx.user.findUnique({
+            where: {email: googleUser.email}
+        })
+
+        if(existingUser) {
+            await tx.authProvider.create({
+                data: {
+                    provider: googleUser.provider,
+                    providerId: googleUser.providerId,
+                    userId: existingUser.id
+                }
+            })
+            return await tx.user.update({
+                where: {id: existingUser.id},
+                data: {emailVerified: true}
+            });
+        }
+
+        return await tx.user.create({
+            data: {
+                email: googleUser.email,
+                firstName: googleUser.firstName,
+                lastName: googleUser.lastName,
+                emailVerified: googleUser.emailVerified,
+                AuthProviders: {
+                    create: {
+                        provider: googleUser.provider,
+                        providerId: googleUser.providerId
+                    }
+                }
+            }
+
+        })
+    })
+
+    const accessToken = generateAccessToken(user.id);
+    const refreshToken = generateRefreshToken(user.id);
+    const decodedRefreshToken = jwt.decode(refreshToken);
+    const jti = decodedRefreshToken && decodedRefreshToken.jti;
+    if (!jti) {
+        throw new Error("Generated refresh token is missing its token ID");
+    }
+    await redis.set(`refresh:${user.id}:${deviceId}`,
+        jti,
+        "EX",
+        config.REFRESH_TOKEN_EXP_SEC
+    );
+    const {password: _password, ...safeUser} = user;
+    await redis.set(`user:${user.id}`,JSON.stringify(safeUser),"EX",config.REDIS_USER_TTL);
+    return {accessToken, refreshToken, loggedInUser: safeUser};
+}
+module.exports = { sendOTP, verifyOTP, login, rotateRefreshToken, verifyGoogleIdToken};
