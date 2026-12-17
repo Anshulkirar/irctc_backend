@@ -9,17 +9,17 @@ class EmailConsumer {
             await consumer.connect();
             logger.info('Email consumer connected to kafka');
 
-            await consumer.subscriber({
+            await consumer.subscribe({
                 topics: Object.values(TOPICS),
-                fromBegining: false
+                fromBeginning: false
             });
 
             await consumer.run({
-                eachMessage: async ({topic, partotion, message}) => {
+                eachMessage: async ({topic, partition, message}) => {
                     try {
                         const value = JSON.parse(message.value.toString());
                         logger.info(`Processing message from topic: ${topic}`, {
-                            partotion, 
+                            partition,
                             offset: message.offset,
                             key: message.key?.toString(),
                         });
@@ -28,16 +28,21 @@ class EmailConsumer {
                     } catch (error) {
                         logger.error('Error processing message',  {
                             topic, 
-                            partotion,
+                            partition,
                             offset: message.offset,
                             error: error.message,
                             stack: error.stack,
                         })
+                        throw error;
                     }
                 },
             });
         } catch (error) {
-            
+            logger.error('Failed to start email consumer', {
+                error: error.message,
+                stack: error.stack,
+            });
+            throw error;
         }
     }
 
@@ -75,3 +80,5 @@ class EmailConsumer {
         logger.info(`Welcome email sent to ${email}`);
     }
 }
+
+module.exports = new EmailConsumer();

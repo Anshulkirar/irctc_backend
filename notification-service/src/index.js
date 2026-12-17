@@ -6,8 +6,15 @@ async function startNotificationService() {
     try {
         logger.info('Starting Notification Service....');
 
-        const requiredEnvVars = ['SENDGRID_API_KEY', 'MAIL_SEND', 'KAFKA_BROKER'];
+        const requiredEnvVars = ['SENDGRID_API_KEY'];
         const missing = requiredEnvVars.filter(varName => !process.env[varName]);
+
+        if (!process.env.MAIL_FROM && !process.env.MAIL_SEND) {
+            missing.push('MAIL_FROM');
+        }
+        if (!process.env.KAFKA_BROKER && !process.env.KAFKA_BROKERS) {
+            missing.push('KAFKA_BROKER');
+        }
 
         if(missing.length > 0) {
             throw new Error (`Missing required environment variables: ${missing.join(', ')}`);

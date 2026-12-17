@@ -20,19 +20,19 @@ class NotificationProducer {
 
             const message = {
                 topic,
-                message: [{
+                messages: [{
                     key: key || `${topic}-${Date.now()}`,
                     value: JSON.stringify(value),
-                    timeStamp: DataTransfer.now().toString()
+                    timestamp: Date.now().toString()
                 }]
             }
 
             const result = await producer.send(message);
-            logger.info(`Message sent to kafka topic: ${topic}`), {
-                key, 
-                partittion: result[0].partittion,
-                offset: result[0].offset,
-            }
+            logger.info(`Message sent to kafka topic: ${topic}`, {
+                key,
+                partition: result[0]?.partition,
+                offset: result[0]?.baseOffset,
+            });
             return result;
 
         }catch(error) {
@@ -40,7 +40,8 @@ class NotificationProducer {
                 error: error.message,
                 stack: error.stack,
                 key
-            })
+            });
+            throw error;
         }
     }
     async sendOtpEmail(email, otp, ttlMinutes = 5) {

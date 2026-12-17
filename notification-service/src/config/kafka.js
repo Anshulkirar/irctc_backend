@@ -1,10 +1,10 @@
 const { Kafka, logLevel } = require('kafkajs');
-const logger = require('.logger');
+const logger = require('./logger');
 const { config } = require('.');
 
 const kafka = new Kafka({
     clientId: config.KAFKA_CLIENT_ID,
-    brokers: [config.KAFKA_BROKER || 'localhost:9093'],
+    brokers: config.KAFKA_BROKER.split(',').map(broker => broker.trim()),
     logLevel: logLevel.ERROR,
     retry: {
         initialRetryTime: 300,
@@ -23,7 +23,6 @@ const consumer = kafka.consumer({
 const shutdown = async () => {
     logger.info('Shutting down kafka connection...');
     await consumer.disconnect();
-    process.exit(0);
 }
 
 process.on('SIGTERM', shutdown);

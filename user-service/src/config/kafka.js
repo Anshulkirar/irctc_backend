@@ -4,7 +4,7 @@ const {config} = require('.');
 
 const kafka = new Kafka({
     clientId: config.KAFKA_CLIENT_ID,
-    brokers: [config.KAFKA_BROKER_ID || 'localhost:9093'],
+    brokers: (config.KAFKA_BROKER || 'localhost:9093').split(',').map(broker => broker.trim()),
     logLevel: logLevel.ERROR,
     retry: {
         initialRetryTime: 300,
@@ -17,7 +17,7 @@ const producer = kafka.producer({
     allowAutoTopicCreation: true,
     transactionTimeout: 30000,
     idempotent: true,
-    maxInFlightRewuests: 5,
+    maxInFlightRequests: 5,
     retry: {
         retries: 5,
     },
@@ -41,7 +41,7 @@ const disconnectProducer = async () => {
     }
 };
 
-process.on('SIGALRM', disconnectProducer);
-process.on('SIGILL', disconnectProducer);
+process.on('SIGTERM', disconnectProducer);
+process.on('SIGINT', disconnectProducer);
 
 module.exports = {kafka, producer, connectProducer, disconnectProducer };
