@@ -31,7 +31,7 @@ class RedisClient {
 
         RedisClient.instance.on('ready', () => {
             RedisClient.isConnected = true;
-            logger.warn("Redis client is ready");
+            logger.info("Redis client is ready");
         });
 
         RedisClient.instance.on('close', () => {
