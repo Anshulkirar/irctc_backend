@@ -4,10 +4,6 @@ const { TooManyRequestsError } = require('../utils/error');
 const logger = require('../config/logger');
 const redis = RedisClient.getInstance();
 
-// ─── In-process fallback limiter ─────────────────────────────────────────────
-
-// Bounded so a key-space flood during an outage cannot exhaust memory. On
-// overflow the oldest entries are evicted (Map preserves insertion order).
 const FALLBACK_MAX_KEYS = 10000;
 const fallbackWindows = new Map();
 
