@@ -28,5 +28,21 @@ router.get('/gateway/health', (req, res) => {
     })
 })
 
+const adminServiceProxy = createProxy('adminService', config.SERVICES.ADMIN_SERVICE_URL);
+
+router.post(
+    '/admin/stations/station',
+    requireAuth,
+    combinedRateLimit(),
+    adminServiceProxy
+)
+
+router.post(
+    '/admin/trains/train',
+    requireAuth,
+    combinedRateLimit(),
+    adminServiceProxy
+)
+
 module.exports = router;
 

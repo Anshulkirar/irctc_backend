@@ -62,6 +62,7 @@ class CircuitBreaker {
 
 const circuitBreakers = {
     userService: new CircuitBreaker('user-service'),
+    adminService: new CircuitBreaker('admin-service'),
     bookingService: new CircuitBreaker('booking-service'),
     searchService: new CircuitBreaker('search-service')
 };
