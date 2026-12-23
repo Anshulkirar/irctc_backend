@@ -30,7 +30,7 @@ module.exports = (err, req, res, next) => {
             requestId,
         });
     }
-
+    console.error("EXACT ERROR:", err);
     logger.error('Unhandled error', { err, path: req.path, method: req.method });
 
     return res.status(500).json({

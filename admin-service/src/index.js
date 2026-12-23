@@ -8,6 +8,7 @@ const errorHandler = require('./middlewares/error.middleware');
 const { reqLogger } = require('./middlewares/req.middleware');
 const stationRoutes = require('./routes/station.route');
 const trainRoutes = require('./routes/train.route');
+const scheduleRoutes = require('./routes/schedule.route');
 
 const app = express();
 let server;
@@ -28,6 +29,7 @@ app.get('/health', (req, res) => {
 
 app.use('/stations', stationRoutes);
 app.use('/trains', trainRoutes);
+app.use('/schedules', scheduleRoutes);
 
 app.use(errorHandler);
 

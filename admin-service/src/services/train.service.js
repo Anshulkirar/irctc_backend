@@ -1,4 +1,4 @@
-const { ConflictError, BadRequestError } = require("../utils/error");
+const { ConflictError, BadRequestError, NotFoundError } = require("../utils/error");
 const prisma = require("../config/prisma");
 const adminProducer = require("../kafka/producer/admin.producer");
 const logger = require("../config/logger");
@@ -43,4 +43,111 @@ const createTrain = async (data) => {
     return train;
 }
 
-module.exports = {createTrain}
+const createRoute = async (data) => {
+    const {trainId, stations} = data;
+
+    const train = await prisma.train.findUnique({
+        where: {
+            id: trainId
+        }
+    })
+
+    if(!train) {
+        throw new NotFoundError("Train not found");
+    }
+
+    const existingRoute = await prisma.route.findUnique({
+        where: { trainId }
+    })
+
+    if (existingRoute) {
+        throw new ConflictError("Route already exists for this train")
+    }
+
+    const stationIds = stations.map((station) => station.stationId);
+    const existingStations = await prisma.station.findMany({
+        where: { id: { in: stationIds } }
+    })
+    if (existingStations.length !== stationIds.length) {
+        throw new BadRequestError('One or more station IDs are invalid');
+    }
+
+    const sorted = [...stations].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+    for (let i = 0; i < sorted.length; i++) {
+        if (sorted[i].sequenceNumber !== i + 1) {
+            throw new BadRequestError('Sequence numbers must be continuous starting from 1');
+        }
+        if (!sorted[i].departureTime) {
+            throw new BadRequestError('Departure time is required for every route station');
+        }
+    }
+
+    const route = await prisma.route.create({
+        data: {
+            trainId,
+            routeStations: {
+                create: stations.map((s) => ({
+                    stationId: s.stationId,
+                    sequenceNumber: s.sequenceNumber,
+                    arrivalTime: s.arrivalTime || null,
+                    departureTime: s.departureTime,
+                    distanceFromOrigin: s.distanceFromOrigin || 0,
+                }))
+            }
+        },
+        include: {
+            routeStations: {
+                include: { station: true },
+                orderBy: { sequenceNumber: 'asc' },
+            },
+        },
+    });
+
+    const trainWithSeats = await prisma.train.findUnique({
+        where: { id: trainId },
+        include: { seats: { orderBy: { seatNumber: 'asc' } } },
+    });
+
+    await adminProducer.publishRouteCreated({ ...route, train: trainWithSeats }).catch((err) => {
+        logger.error('Failed to publish route created event to kafka', { error: err.message });
+    });
+    return route;
+};
+
+const getTrainById = async (id) => {
+    const train = await prisma.train.findUnique({
+        where: { id },
+        include: {
+            seats: { orderBy: { seatNumber: 'asc' } },
+            route: {
+                include: {
+                    routeStations: {
+                        include: { station: true },
+                        orderBy: { sequenceNumber: 'asc' },
+                    },
+                },
+            },
+        },
+    });
+    if (!train) throw new NotFoundError('Train not found');
+    return train;
+};
+
+const getAllTrains = async () => {
+    return prisma.train.findMany({
+        include: {
+            seats: { orderBy: { seatNumber: 'asc' } },
+            route: {
+                include: {
+                    routeStations: {
+                        include: { station: true },
+                        orderBy: { sequenceNumber: 'asc' },
+                    },
+                },
+            },
+        },
+        orderBy: { trainNumber: 'asc' },
+    });
+};
+
+module.exports = {createTrain, createRoute, getTrainById, getAllTrains }

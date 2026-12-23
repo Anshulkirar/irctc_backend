@@ -17,3 +17,33 @@ exports.getProfile = asyncHandler(async(req, res) => {
         }
     })
 })
+
+exports.updateProfile = asyncHandler(async(req, res) =>{
+    
+})
+
+exports.deleteProfile = asyncHandler(async(req, res) =>{
+    
+})
+
+exports.getUserInternal = asyncHandler(async(req, res) =>{
+    const { userId } = req.params;
+    if(!userId){
+        throw new BadRequestError("User Id is missing");
+    }
+
+    const user = await userService.getProfile(userId);
+    if(!user){
+        throw new NotFoundError("User not found");
+    }
+
+    return res.status(200).json({
+        success: true,
+        data: {
+            id: user.id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            email: user.email,
+        }
+    });
+})

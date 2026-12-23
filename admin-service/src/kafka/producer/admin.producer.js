@@ -60,6 +60,30 @@ class AdminProducer {
             { eventType: 'TRAIN_CREATED', data: train, timestamp: new Date().toString()}
         );
     }
+
+    async publishRouteCreated(route) {
+        return this.sendMessage(
+            KAFKA_TOPICS.ROUTE_CREATED,
+            `route-${route.id}`,
+            { eventType: 'ROUTE_CREATED', data: route, timestamp: new Date().toString()}
+        );
+    }
+
+    async publishScheduleCreated(schedule) {
+        return this.sendMessage(
+            KAFKA_TOPICS.SCHEDULE_CREATED,
+            `schedule-${schedule.scheduleId}`,
+            { eventType: 'SCHEDULE_CREATED', data: schedule, timestamp: new Date().toString()}
+        );
+    }
+
+    async publishScheduleCancelled(schedule) {
+        return this.sendMessage(
+            KAFKA_TOPICS.SCHEDULE_UPDATED,
+            `schedule-${schedule.id}`,
+            { eventType: 'SCHEDULE_CANCELLED', data: schedule, timestamp: new Date().toString()}
+        );
+    }
 }
 
 module.exports = new AdminProducer();
