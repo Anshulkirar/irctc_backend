@@ -124,6 +124,20 @@ router.get(
     adminServiceProxy
 )
 
+const searchServiceProxy = createProxy('searchService', config.SERVICES.SEARCH_SERVICE_URL);
+
+router.get(
+    '/search/trains',
+    endpointRateLimit(60, 60000, 'GET:/search/trains'),
+    searchServiceProxy
+);
+
+router.get(
+    '/search/autocomplete',
+    endpointRateLimit(120, 60000, 'GET:/search/autocomplete'), 
+    searchServiceProxy
+);
+
 router.get('/gateway/health', (req, res) => {
     res.status(200).json({
         success: true,

@@ -1,7 +1,6 @@
 const KAFKA_TOPICS = {
     OTP_EMAIL: 'notification.email.otp',
     WELCOME_EMAIL: 'notification.email.welcome',
-
     
     TRAIN_CREATED: 'admin.train-created',
     STATION_CREATED: 'admin.station-created',
@@ -11,6 +10,9 @@ const KAFKA_TOPICS = {
     STATION_UPDATED: 'admin.station-updated',
     ROUTE_UPDATED: 'admin.route-updated',
     SCHEDULE_UPDATED: 'admin.schedule-updated',
+    SCHEDULE_CANCELLED: 'admin.schedule-cancelled',
+
+    SEAT_AVAILABILITY_UPDATED: 'inventory.seat-availability-updated',
 };
 
 module.exports = { KAFKA_TOPICS };
