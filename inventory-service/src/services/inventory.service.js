@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const logger = require('../config/logger');
 const { KAFKA_TOPICS } = require('../../../shared/constants/kafka-topics');
 const { version } = require('react');
+const { NotFoundError } = require('../utils/error');
 
 const initializeInventory = async (eventData) => {
     const { scheduleId, trainId, trainNumber, trainName, departureDate, seats } = eventData;
@@ -123,7 +124,29 @@ const cancelScheduleInventory = async (eventData) => {
     }
 }
 
+const getAvailability = async(scheduleId) => {
+    const schedule = await prisma.scheduleInventory.findUnique({where: {scheduleId}});
+
+    if(!schedule) {
+        throw new NotFoundError('Schedule not found in inventory');
+    }
+
+    return {
+        scheduleId: schedule.scheduleId,
+        trainId: schedule.trainId,
+        trainName: schedule.trainName,
+        trainNumber: schedule.trainNumber,
+        departureDate: schedule.departureDate,
+        status: schedule.status,
+        totalSeats: schedule.totalSeats,
+        available: schedule.available,
+        locked: schedule.locked,
+        booked: schedule.booked
+    }
+}
+
 module.exports = {
     initializeInventory, 
-    cancelScheduleInventory
+    cancelScheduleInventory,
+    getAvailability
 }
